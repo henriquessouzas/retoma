@@ -1,0 +1,26 @@
+# Roadmap
+
+Cada item é uma branch. A ordem pode mudar; o escopo de uma etapa é fechado
+antes de ela começar.
+
+## v0.1: núcleo local
+
+Roda na própria máquina, sem conta na Cloudflare.
+
+- [x] `feature/fundacao`: guia do projeto, TypeScript e testes
+- [ ] `feature/dominio`: projeto, contexto, decisão e nota
+- [ ] `feature/armazenamento`: SQLite em um Durable Object, com versões
+- [ ] `feature/servidor-mcp`: servidor e ferramentas de gravar
+- [ ] `feature/retomada`: `resume_project` e `read`
+- [ ] `feature/busca`: busca por palavras, sem diferenciar acentos
+- [ ] `feature/exportacao`: exportar tudo para Markdown
+
+## v0.2: online
+
+- [ ] Login com GitHub, restrito ao dono
+- [ ] Publicação na Cloudflare, depois de conferir limites e custo do plano
+- [ ] Conexão com o Claude no site e no celular
+
+## Depois, se fizer falta
+
+- Busca por significado, se perguntas reais falharem na busca por palavras

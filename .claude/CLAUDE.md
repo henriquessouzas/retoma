@@ -7,6 +7,14 @@ Responda em português. O andamento e as próximas etapas estão em
 [docs/roadmap.md](../docs/roadmap.md); leia antes de começar uma etapa.
 O fluxo de branches e commits está em [rules/git-flow.md](rules/git-flow.md).
 
+## Comandos
+
+```sh
+npm ci             # instala as versões do package-lock.json
+npm run check      # tipos e testes; rode antes de cada commit
+npx vitest run test/domain/project-slug.test.ts   # um arquivo só
+```
+
 ## Vocabulário
 
 Use estes nomes no código, nos testes e na conversa.

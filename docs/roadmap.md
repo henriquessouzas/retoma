@@ -7,7 +7,7 @@ antes de ela começar.
 
 Roda na própria máquina, sem conta na Cloudflare.
 
-- [ ] `feature/fundacao`: guia do projeto, TypeScript e testes
+- [x] `feature/fundacao`: guia do projeto, TypeScript e testes
 - [ ] `feature/dominio`: projeto, contexto, decisão e nota
 - [ ] `feature/armazenamento`: SQLite em um Durable Object, com versões
 - [ ] `feature/servidor-mcp`: servidor e ferramentas de gravar

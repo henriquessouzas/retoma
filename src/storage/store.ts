@@ -25,6 +25,15 @@ export type NoteUpdate =
   | { readonly status: "conflict"; readonly current: StoredNote }
   | { readonly status: "not_found" };
 
+/** Uma versão anterior de uma nota, como estava antes de ser editada. */
+export type NoteRevision = {
+  readonly version: number;
+  readonly title: string;
+  readonly content: string;
+  readonly updatedAt: Date;
+  readonly updatedBy: string;
+};
+
 /** Quem grava e quando. O identificador do item novo vem junto. */
 export type Write = { readonly id: string; readonly source: string; readonly at: Date };
 
@@ -50,6 +59,7 @@ type ContextRow = {
   source: string;
   created_at: string;
 };
+type RevisionRow = { version: number; title: string; content: string; updated_at: string; updated_by: string };
 type NoteRow = {
   id: string;
   project: string;
@@ -197,25 +207,46 @@ export class Store {
     if (!current) return { status: "not_found" };
     if (current.version !== expectedVersion) return { status: "conflict", current };
 
-    const note = createNote(input, { ...current, source: current.source });
+    const note = createNote(input, current);
     const updated: StoredNote = {
       ...note,
       version: current.version + 1,
       updatedAt: write.at,
       updatedBy: requiredSource(write.source),
     };
-    this.sql.exec(
-      `UPDATE notes SET title = ?, content = ?, version = ?, updated_at = ?, updated_by = ?
-       WHERE id = ? AND version = ?`,
-      updated.title,
-      updated.content,
-      updated.version,
-      updated.updatedAt.toISOString(),
-      updated.updatedBy,
-      id,
-      expectedVersion,
-    );
+    this.transaction(() => {
+      this.sql.exec(
+        `INSERT INTO note_revisions (note_id, version, title, content, updated_at, updated_by)
+         SELECT id, version, title, content, updated_at, updated_by FROM notes WHERE id = ?`,
+        id,
+      );
+      this.sql.exec(
+        `UPDATE notes SET title = ?, content = ?, version = ?, updated_at = ?, updated_by = ?
+         WHERE id = ? AND version = ?`,
+        updated.title,
+        updated.content,
+        updated.version,
+        updated.updatedAt.toISOString(),
+        updated.updatedBy,
+        id,
+        expectedVersion,
+      );
+    });
     return { status: "updated", note: updated };
+  }
+
+  /** Versões anteriores, da mais recente para a mais antiga. A atual é a de `readNote`. */
+  noteRevisions(id: string): NoteRevision[] {
+    return this.sql
+      .exec<RevisionRow>("SELECT * FROM note_revisions WHERE note_id = ? ORDER BY version DESC", id)
+      .toArray()
+      .map((row) => ({
+        version: row.version,
+        title: row.title,
+        content: row.content,
+        updatedAt: new Date(row.updated_at),
+        updatedBy: row.updated_by,
+      }));
   }
 
   private findProject(slug: string): Project | null {

@@ -195,3 +195,31 @@ describe("Store: edição de notas", () => {
     });
   });
 });
+
+describe("Store: histórico de notas", () => {
+  const day = (n: number) => new Date(`2026-12-${n}T12:00:00Z`);
+
+  it("guarda cada versão anterior, da mais recente para a mais antiga", async () => {
+    const revisions = await withStore((store) => {
+      store.createProject("Retoma", at);
+      store.saveNote("Retoma", { title: "Plano", content: "v1" }, write);
+      store.updateNote("n1", { title: "Plano", content: "v2" }, 1, { source: "claude-web", at: day(18) });
+      store.updateNote("n1", { title: "Plano final", content: "v3" }, 2, { source: "claude-code", at: day(19) });
+      return store.noteRevisions("n1");
+    });
+    expect(revisions).toEqual([
+      { version: 2, title: "Plano", content: "v2", updatedAt: day(18), updatedBy: "claude-web" },
+      { version: 1, title: "Plano", content: "v1", updatedAt: at, updatedBy: "claude-code" },
+    ]);
+  });
+
+  it("não guarda versão quando a edição é recusada", async () => {
+    const revisions = await withStore((store) => {
+      store.createProject("Retoma", at);
+      store.saveNote("Retoma", { title: "Plano", content: "v1" }, write);
+      store.updateNote("n1", { title: "Plano", content: "v2" }, 9, { source: "claude-web", at });
+      return store.noteRevisions("n1");
+    });
+    expect(revisions).toEqual([]);
+  });
+});

@@ -15,3 +15,15 @@ describe("Brain", () => {
     expect(found).toEqual([{ body: "Decisão sobre o banco" }]);
   });
 });
+
+describe("Brain por RPC", () => {
+  it("cria o projeto e grava a nota com identificador e data novos", async () => {
+    const brain = env.BRAIN.getByName(crypto.randomUUID());
+    await brain.createProject("Retoma");
+    const saved = await brain.saveNote("Retoma", { title: "Ideia", content: "Texto" }, "claude-web");
+
+    expect(saved.id).toMatch(/^[0-9a-f-]{36}$/);
+    expect(Date.now() - saved.createdAt.getTime()).toBeLessThan(60_000);
+    expect(await brain.readNote(saved.id)).toEqual(saved);
+  });
+});

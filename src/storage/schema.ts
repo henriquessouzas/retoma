@@ -1,0 +1,32 @@
+/**
+ * Cada migração roda uma vez, em ordem. Depois de publicada, uma migração não
+ * muda: alterações entram como uma nova no fim da lista.
+ */
+export const MIGRATIONS: readonly string[] = [
+  `CREATE TABLE projects (
+     slug TEXT PRIMARY KEY,
+     name TEXT NOT NULL,
+     created_at TEXT NOT NULL
+   );
+   CREATE TABLE notes (
+     id TEXT PRIMARY KEY,
+     project TEXT NOT NULL REFERENCES projects (slug),
+     title TEXT NOT NULL,
+     content TEXT NOT NULL,
+     source TEXT NOT NULL,
+     created_at TEXT NOT NULL,
+     version INTEGER NOT NULL,
+     updated_at TEXT NOT NULL,
+     updated_by TEXT NOT NULL
+   );
+   CREATE INDEX notes_by_project ON notes (project, updated_at);`,
+];
+
+export function migrate(sql: SqlStorage): void {
+  sql.exec("CREATE TABLE IF NOT EXISTS schema_migrations (version INTEGER PRIMARY KEY)");
+  const applied = sql.exec<{ n: number }>("SELECT count(*) AS n FROM schema_migrations").one().n;
+  MIGRATIONS.slice(applied).forEach((statement, index) => {
+    sql.exec(statement);
+    sql.exec("INSERT INTO schema_migrations (version) VALUES (?)", applied + index + 1);
+  });
+}

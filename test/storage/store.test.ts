@@ -1,0 +1,81 @@
+import { env } from "cloudflare:workers";
+import { runInDurableObject } from "cloudflare:test";
+import { describe, expect, it } from "vitest";
+import { migrate } from "../../src/storage/schema";
+import { Store } from "../../src/storage/store";
+
+const at = new Date("2026-12-17T12:00:00Z");
+const write = { id: "n1", source: "claude-code", at };
+
+/** Cada teste usa um objeto novo, com o banco vazio e já migrado. */
+async function withStore<T>(run: (store: Store, sql: SqlStorage) => T): Promise<T> {
+  const stub = env.BRAIN.getByName(crypto.randomUUID());
+  return runInDurableObject(stub, (_instance, state) => run(new Store(state.storage.sql), state.storage.sql));
+}
+
+describe("migrate", () => {
+  it("pode rodar de novo sem refazer nada", async () => {
+    const count = await withStore((_store, sql) => {
+      migrate(sql);
+      return sql.exec<{ n: number }>("SELECT count(*) AS n FROM schema_migrations").one().n;
+    });
+    expect(count).toBeGreaterThan(0);
+  });
+});
+
+describe("Store: projetos", () => {
+  it("não duplica um projeto escrito de outro jeito", async () => {
+    const result = await withStore((store) => [
+      store.createProject("Gestão de Férias", at),
+      store.createProject("gestao de ferias", at),
+      store.listProjects(),
+    ]);
+    expect(result).toEqual([
+      { project: { slug: "gestao-de-ferias", name: "Gestão de Férias", createdAt: at }, created: true },
+      { project: { slug: "gestao-de-ferias", name: "Gestão de Férias", createdAt: at }, created: false },
+      [{ slug: "gestao-de-ferias", name: "Gestão de Férias", createdAt: at }],
+    ]);
+  });
+});
+
+describe("Store: notas", () => {
+  it("grava na versão 1 e lê de volta igual", async () => {
+    const [saved, read] = await withStore((store) => {
+      store.createProject("Retoma", at);
+      const note = store.saveNote("retoma", { title: "Ideia", content: "Texto" }, write);
+      return [note, store.readNote("n1")];
+    });
+    expect(saved).toEqual({
+      id: "n1",
+      project: "retoma",
+      title: "Ideia",
+      content: "Texto",
+      source: "claude-code",
+      createdAt: at,
+      version: 1,
+      updatedAt: at,
+      updatedBy: "claude-code",
+    });
+    expect(read).toEqual(saved);
+  });
+
+  it("devolve null para nota que não existe", async () => {
+    expect(await withStore((store) => store.readNote("nada"))).toBeNull();
+  });
+
+  it("recusa projeto desconhecido e lista os que existem", async () => {
+    await withStore((store) => {
+      store.createProject("Retoma", at);
+      expect(() => store.saveNote("Retma", { title: "x", content: "x" }, write)).toThrow(
+        'O projeto "Retma" não existe. Projetos existentes: Retoma.',
+      );
+      expect(store.readNote("n1")).toBeNull();
+    });
+  });
+
+  it("avisa quando ainda não há nenhum projeto", async () => {
+    await withStore((store) => {
+      expect(() => store.saveNote("Retoma", { title: "x", content: "x" }, write)).toThrow("ainda não há nenhum projeto");
+    });
+  });
+});

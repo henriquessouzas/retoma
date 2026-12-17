@@ -1,0 +1,108 @@
+import { type Note, type NoteInput, createNote } from "../domain/note";
+import { type Project, createProject } from "../domain/project";
+import { projectSlug } from "../domain/project-slug";
+import { InvalidInputError } from "../domain/validation";
+
+export type StoredNote = Note & {
+  readonly version: number;
+  readonly updatedAt: Date;
+  readonly updatedBy: string;
+};
+
+/** Quem grava e quando. O identificador do item novo vem junto. */
+export type Write = { readonly id: string; readonly source: string; readonly at: Date };
+
+type ProjectRow = { slug: string; name: string; created_at: string };
+type NoteRow = {
+  id: string;
+  project: string;
+  title: string;
+  content: string;
+  source: string;
+  created_at: string;
+  version: number;
+  updated_at: string;
+  updated_by: string;
+};
+
+/** Leitura e gravação no SQLite. Não conhece MCP nem a Cloudflare além de `SqlStorage`. */
+export class Store {
+  constructor(private readonly sql: SqlStorage) {}
+
+  /** Cria o projeto, ou devolve o existente com o mesmo identificador. */
+  createProject(name: string, at: Date): { project: Project; created: boolean } {
+    const project = createProject(name, at);
+    const existing = this.findProject(project.slug);
+    if (existing) return { project: existing, created: false };
+    this.sql.exec(
+      "INSERT INTO projects (slug, name, created_at) VALUES (?, ?, ?)",
+      project.slug,
+      project.name,
+      at.toISOString(),
+    );
+    return { project, created: true };
+  }
+
+  listProjects(): Project[] {
+    return this.sql.exec<ProjectRow>("SELECT * FROM projects ORDER BY name").toArray().map(toProject);
+  }
+
+  saveNote(projectName: string, input: NoteInput, write: Write): StoredNote {
+    const project = this.requireProject(projectName);
+    const note = createNote(input, { id: write.id, project, source: write.source, createdAt: write.at });
+    const at = write.at.toISOString();
+    this.sql.exec(
+      `INSERT INTO notes (id, project, title, content, source, created_at, version, updated_at, updated_by)
+       VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?)`,
+      note.id,
+      note.project,
+      note.title,
+      note.content,
+      note.source,
+      at,
+      at,
+      note.source,
+    );
+    return { ...note, version: 1, updatedAt: write.at, updatedBy: note.source };
+  }
+
+  readNote(id: string): StoredNote | null {
+    const row = this.sql.exec<NoteRow>("SELECT * FROM notes WHERE id = ?", id).toArray()[0];
+    return row ? toNote(row) : null;
+  }
+
+  private findProject(slug: string): Project | null {
+    const row = this.sql.exec<ProjectRow>("SELECT * FROM projects WHERE slug = ?", slug).toArray()[0];
+    return row ? toProject(row) : null;
+  }
+
+  /** Aceita o nome ou o identificador. Projeto desconhecido é erro, para um nome errado não criar outro projeto. */
+  private requireProject(name: string): string {
+    const slug = projectSlug(name);
+    if (this.findProject(slug)) return slug;
+    const known = this.listProjects().map((p) => p.name);
+    throw new InvalidInputError(
+      known.length
+        ? `O projeto "${name}" não existe. Projetos existentes: ${known.join(", ")}.`
+        : `O projeto "${name}" não existe, e ainda não há nenhum projeto. Crie um antes de gravar.`,
+    );
+  }
+}
+
+const toProject = (row: ProjectRow): Project => ({
+  slug: row.slug,
+  name: row.name,
+  createdAt: new Date(row.created_at),
+});
+
+const toNote = (row: NoteRow): StoredNote => ({
+  id: row.id,
+  project: row.project,
+  title: row.title,
+  content: row.content,
+  source: row.source,
+  createdAt: new Date(row.created_at),
+  version: row.version,
+  updatedAt: new Date(row.updated_at),
+  updatedBy: row.updated_by,
+});

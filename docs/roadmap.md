@@ -9,7 +9,8 @@ Roda na própria máquina, sem conta na Cloudflare.
 
 - [x] `feature/fundacao`: guia do projeto, TypeScript e testes
 - [x] `feature/dominio`: projeto, contexto, decisão e nota
-- [ ] `feature/armazenamento`: SQLite em um Durable Object, com versões
+- [x] `feature/armazenamento`: SQLite em um Durable Object
+- [ ] `feature/versoes`: editar nota exigindo a versão lida, com histórico
 - [ ] `feature/servidor-mcp`: servidor e ferramentas de gravar
 - [ ] `feature/retomada`: `resume_project` e `read`
 - [ ] `feature/busca`: busca por palavras, sem diferenciar acentos

@@ -1,5 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
 import type { ContextInput } from "../domain/context";
+import type { DecisionInput } from "../domain/decision";
 import type { NoteInput } from "../domain/note";
 import { migrate } from "./schema";
 import { Store } from "./store";
@@ -10,7 +11,7 @@ export class Brain extends DurableObject<Env> {
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
-    this.store = new Store(ctx.storage.sql);
+    this.store = new Store(ctx.storage.sql, (run) => ctx.storage.transactionSync(run));
     // Nenhuma chamada é atendida antes de o banco estar na versão atual.
     void ctx.blockConcurrencyWhile(async () => migrate(ctx.storage.sql));
   }
@@ -37,6 +38,18 @@ export class Brain extends DurableObject<Env> {
 
   readContext(id: string) {
     return this.store.readContext(id);
+  }
+
+  recordDecision(project: string, input: DecisionInput, source: string) {
+    return this.store.recordDecision(project, input, newWrite(source));
+  }
+
+  supersedeDecision(currentId: string, input: DecisionInput, source: string) {
+    return this.store.supersedeDecision(currentId, input, newWrite(source));
+  }
+
+  readDecision(id: string) {
+    return this.store.readDecision(id);
   }
 }
 

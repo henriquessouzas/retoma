@@ -1,4 +1,12 @@
 import { type Context, type ContextInput, createContext } from "../domain/context";
+import {
+  type ActiveDecision,
+  type Decision,
+  type DecisionInput,
+  type SupersededDecision,
+  createDecision,
+  supersedeDecision,
+} from "../domain/decision";
 import { type Note, type NoteInput, createNote } from "../domain/note";
 import { type Project, createProject } from "../domain/project";
 import { projectSlug } from "../domain/project-slug";
@@ -14,6 +22,17 @@ export type StoredNote = Note & {
 export type Write = { readonly id: string; readonly source: string; readonly at: Date };
 
 type ProjectRow = { slug: string; name: string; created_at: string };
+type DecisionRow = {
+  id: string;
+  project: string;
+  title: string;
+  reason: string;
+  source: string;
+  created_at: string;
+  status: "active" | "superseded";
+  superseded_by: string | null;
+  superseded_at: string | null;
+};
 type ContextRow = {
   id: string;
   project: string;
@@ -36,9 +55,15 @@ type NoteRow = {
   updated_by: string;
 };
 
+/** Roda `run` inteira ou não roda nada. */
+export type Transaction = <T>(run: () => T) => T;
+
 /** Leitura e gravação no SQLite. Não conhece MCP nem a Cloudflare além de `SqlStorage`. */
 export class Store {
-  constructor(private readonly sql: SqlStorage) {}
+  constructor(
+    private readonly sql: SqlStorage,
+    private readonly transaction: Transaction,
+  ) {}
 
   /** Cria o projeto, ou devolve o existente com o mesmo identificador. */
   createProject(name: string, at: Date): { project: Project; created: boolean } {
@@ -105,6 +130,57 @@ export class Store {
     return row ? toContext(row) : null;
   }
 
+  recordDecision(projectName: string, input: DecisionInput, write: Write): ActiveDecision {
+    const project = this.requireProject(projectName);
+    const decision = createDecision(input, { id: write.id, project, source: write.source, createdAt: write.at });
+    this.insertDecision(decision);
+    return decision;
+  }
+
+  /** Grava as duas mudanças juntas: se a nova não entrar, a antiga continua em vigor. */
+  supersedeDecision(
+    currentId: string,
+    input: DecisionInput,
+    write: Write,
+  ): { previous: SupersededDecision; replacement: ActiveDecision } {
+    const current = this.readDecision(currentId);
+    if (!current) throw new InvalidInputError(`A decisão ${currentId} não existe.`);
+    const result = supersedeDecision(current, input, {
+      id: write.id,
+      project: current.project,
+      source: write.source,
+      createdAt: write.at,
+    });
+    this.transaction(() => {
+      this.insertDecision(result.replacement);
+      this.sql.exec(
+        "UPDATE decisions SET status = 'superseded', superseded_by = ?, superseded_at = ? WHERE id = ? AND status = 'active'",
+        result.previous.supersededBy,
+        result.previous.supersededAt.toISOString(),
+        current.id,
+      );
+    });
+    return result;
+  }
+
+  readDecision(id: string): Decision | null {
+    const row = this.sql.exec<DecisionRow>("SELECT * FROM decisions WHERE id = ?", id).toArray()[0];
+    return row ? toDecision(row) : null;
+  }
+
+  private insertDecision(decision: ActiveDecision): void {
+    this.sql.exec(
+      `INSERT INTO decisions (id, project, title, reason, source, created_at, status)
+       VALUES (?, ?, ?, ?, ?, ?, 'active')`,
+      decision.id,
+      decision.project,
+      decision.title,
+      decision.reason,
+      decision.source,
+      decision.createdAt.toISOString(),
+    );
+  }
+
   private findProject(slug: string): Project | null {
     const row = this.sql.exec<ProjectRow>("SELECT * FROM projects WHERE slug = ?", slug).toArray()[0];
     return row ? toProject(row) : null;
@@ -151,3 +227,19 @@ const toContext = (row: ContextRow): Context => ({
   source: row.source,
   createdAt: new Date(row.created_at),
 });
+
+function toDecision(row: DecisionRow): Decision {
+  const base = {
+    id: row.id,
+    project: row.project,
+    title: row.title,
+    reason: row.reason,
+    source: row.source,
+    createdAt: new Date(row.created_at),
+  };
+  if (row.status === "active") return { ...base, status: "active" };
+  if (row.superseded_by === null || row.superseded_at === null) {
+    throw new Error(`A decisão ${row.id} está substituída, mas sem indicar a substituta.`);
+  }
+  return { ...base, status: "superseded", supersededBy: row.superseded_by, supersededAt: new Date(row.superseded_at) };
+}

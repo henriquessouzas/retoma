@@ -27,3 +27,14 @@ describe("Brain por RPC", () => {
     expect(await brain.readNote(saved.id)).toEqual(saved);
   });
 });
+
+describe("Brain: decisões por RPC", () => {
+  it("substitui uma decisão e devolve as duas", async () => {
+    const brain = env.BRAIN.getByName(crypto.randomUUID());
+    await brain.createProject("Retoma");
+    const first = await brain.recordDecision("Retoma", { title: "A", reason: "Porque sim" }, "claude-web");
+    const { replacement } = await brain.supersedeDecision(first.id, { title: "B", reason: "Melhor" }, "claude-code");
+
+    expect(await brain.readDecision(first.id)).toMatchObject({ status: "superseded", supersededBy: replacement.id });
+  });
+});

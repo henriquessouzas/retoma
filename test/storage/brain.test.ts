@@ -1,0 +1,17 @@
+import { env } from "cloudflare:workers";
+import { runInDurableObject } from "cloudflare:test";
+import { describe, expect, it } from "vitest";
+
+describe("Brain", () => {
+  // A busca por palavras depende do FTS5; se ele faltar, a etapa de busca precisa de outro plano.
+  it("tem SQLite com FTS5 e busca sem diferenciar acentos", async () => {
+    const stub = env.BRAIN.getByName("teste-configuracao");
+    const found = await runInDurableObject(stub, (_instance, state) => {
+      const sql = state.storage.sql;
+      sql.exec("CREATE VIRTUAL TABLE t USING fts5(body, tokenize = 'unicode61 remove_diacritics 2')");
+      sql.exec("INSERT INTO t (body) VALUES ('Decisão sobre o banco')");
+      return sql.exec("SELECT body FROM t WHERE t MATCH 'decisao'").toArray();
+    });
+    expect(found).toEqual([{ body: "Decisão sobre o banco" }]);
+  });
+});

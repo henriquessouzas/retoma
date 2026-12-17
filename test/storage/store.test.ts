@@ -79,3 +79,24 @@ describe("Store: notas", () => {
     });
   });
 });
+
+describe("Store: contextos", () => {
+  const input = { goal: "Lançar a v0.1", pending: ["Criar o banco", "Testar"], nextStep: "Escolher tabelas" };
+
+  it("grava e lê de volta, com as pendências na ordem", async () => {
+    const [saved, read] = await withStore((store) => {
+      store.createProject("Retoma", at);
+      return [store.saveContext("Retoma", input, { ...write, id: "c1" }), store.readContext("c1")];
+    });
+    expect(saved).toEqual({ id: "c1", project: "retoma", ...input, details: null, source: "claude-code", createdAt: at });
+    expect(read).toEqual(saved);
+  });
+
+  it("não grava contexto inválido", async () => {
+    await withStore((store) => {
+      store.createProject("Retoma", at);
+      expect(() => store.saveContext("Retoma", { ...input, goal: " " }, { ...write, id: "c1" })).toThrow('"objetivo"');
+      expect(store.readContext("c1")).toBeNull();
+    });
+  });
+});

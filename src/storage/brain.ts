@@ -1,4 +1,5 @@
 import { DurableObject } from "cloudflare:workers";
+import type { ContextInput } from "../domain/context";
 import type { NoteInput } from "../domain/note";
 import { migrate } from "./schema";
 import { Store } from "./store";
@@ -28,6 +29,14 @@ export class Brain extends DurableObject<Env> {
 
   readNote(id: string) {
     return this.store.readNote(id);
+  }
+
+  saveContext(project: string, input: ContextInput, source: string) {
+    return this.store.saveContext(project, input, newWrite(source));
+  }
+
+  readContext(id: string) {
+    return this.store.readContext(id);
   }
 }
 

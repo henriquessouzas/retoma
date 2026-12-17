@@ -1,3 +1,4 @@
+import { type Context, type ContextInput, createContext } from "../domain/context";
 import { type Note, type NoteInput, createNote } from "../domain/note";
 import { type Project, createProject } from "../domain/project";
 import { projectSlug } from "../domain/project-slug";
@@ -13,6 +14,16 @@ export type StoredNote = Note & {
 export type Write = { readonly id: string; readonly source: string; readonly at: Date };
 
 type ProjectRow = { slug: string; name: string; created_at: string };
+type ContextRow = {
+  id: string;
+  project: string;
+  goal: string;
+  pending: string;
+  next_step: string;
+  details: string | null;
+  source: string;
+  created_at: string;
+};
 type NoteRow = {
   id: string;
   project: string;
@@ -71,6 +82,29 @@ export class Store {
     return row ? toNote(row) : null;
   }
 
+  saveContext(projectName: string, input: ContextInput, write: Write): Context {
+    const project = this.requireProject(projectName);
+    const context = createContext(input, { id: write.id, project, source: write.source, createdAt: write.at });
+    this.sql.exec(
+      `INSERT INTO contexts (id, project, goal, pending, next_step, details, source, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      context.id,
+      context.project,
+      context.goal,
+      JSON.stringify(context.pending),
+      context.nextStep,
+      context.details,
+      context.source,
+      write.at.toISOString(),
+    );
+    return context;
+  }
+
+  readContext(id: string): Context | null {
+    const row = this.sql.exec<ContextRow>("SELECT * FROM contexts WHERE id = ?", id).toArray()[0];
+    return row ? toContext(row) : null;
+  }
+
   private findProject(slug: string): Project | null {
     const row = this.sql.exec<ProjectRow>("SELECT * FROM projects WHERE slug = ?", slug).toArray()[0];
     return row ? toProject(row) : null;
@@ -105,4 +139,15 @@ const toNote = (row: NoteRow): StoredNote => ({
   version: row.version,
   updatedAt: new Date(row.updated_at),
   updatedBy: row.updated_by,
+});
+
+const toContext = (row: ContextRow): Context => ({
+  id: row.id,
+  project: row.project,
+  goal: row.goal,
+  pending: JSON.parse(row.pending) as string[],
+  nextStep: row.next_step,
+  details: row.details,
+  source: row.source,
+  createdAt: new Date(row.created_at),
 });

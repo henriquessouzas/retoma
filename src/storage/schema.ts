@@ -20,6 +20,17 @@ export const MIGRATIONS: readonly string[] = [
      updated_by TEXT NOT NULL
    );
    CREATE INDEX notes_by_project ON notes (project, updated_at);`,
+  `CREATE TABLE contexts (
+     id TEXT PRIMARY KEY,
+     project TEXT NOT NULL REFERENCES projects (slug),
+     goal TEXT NOT NULL,
+     pending TEXT NOT NULL,
+     next_step TEXT NOT NULL,
+     details TEXT,
+     source TEXT NOT NULL,
+     created_at TEXT NOT NULL
+   );
+   CREATE INDEX contexts_by_project ON contexts (project, created_at);`,
 ];
 
 export function migrate(sql: SqlStorage): void {

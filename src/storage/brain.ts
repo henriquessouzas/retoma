@@ -32,6 +32,10 @@ export class Brain extends DurableObject<Env> {
     return this.store.readNote(id);
   }
 
+  updateNote(id: string, input: NoteInput, expectedVersion: number, source: string) {
+    return this.store.updateNote(id, input, expectedVersion, { source, at: new Date() });
+  }
+
   saveContext(project: string, input: ContextInput, source: string) {
     return this.store.saveContext(project, input, newWrite(source));
   }

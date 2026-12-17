@@ -10,13 +10,20 @@ import {
 import { type Note, type NoteInput, createNote } from "../domain/note";
 import { type Project, createProject } from "../domain/project";
 import { projectSlug } from "../domain/project-slug";
-import { InvalidInputError } from "../domain/validation";
+import { InvalidInputError, requiredText } from "../domain/validation";
+
+const requiredSource = (source: string) => requiredText(source, "origem", 60);
 
 export type StoredNote = Note & {
   readonly version: number;
   readonly updatedAt: Date;
   readonly updatedBy: string;
 };
+
+export type NoteUpdate =
+  | { readonly status: "updated"; readonly note: StoredNote }
+  | { readonly status: "conflict"; readonly current: StoredNote }
+  | { readonly status: "not_found" };
 
 /** Quem grava e quando. O identificador do item novo vem junto. */
 export type Write = { readonly id: string; readonly source: string; readonly at: Date };
@@ -179,6 +186,36 @@ export class Store {
       decision.source,
       decision.createdAt.toISOString(),
     );
+  }
+
+  /**
+   * Sobrescreve a nota só se ela ainda está na versão que quem edita leu.
+   * Em conflito nada é salvo, e a nota atual volta para a edição ser refeita.
+   */
+  updateNote(id: string, input: NoteInput, expectedVersion: number, write: Omit<Write, "id">): NoteUpdate {
+    const current = this.readNote(id);
+    if (!current) return { status: "not_found" };
+    if (current.version !== expectedVersion) return { status: "conflict", current };
+
+    const note = createNote(input, { ...current, source: current.source });
+    const updated: StoredNote = {
+      ...note,
+      version: current.version + 1,
+      updatedAt: write.at,
+      updatedBy: requiredSource(write.source),
+    };
+    this.sql.exec(
+      `UPDATE notes SET title = ?, content = ?, version = ?, updated_at = ?, updated_by = ?
+       WHERE id = ? AND version = ?`,
+      updated.title,
+      updated.content,
+      updated.version,
+      updated.updatedAt.toISOString(),
+      updated.updatedBy,
+      id,
+      expectedVersion,
+    );
+    return { status: "updated", note: updated };
   }
 
   private findProject(slug: string): Project | null {

@@ -1,3 +1,5 @@
+import { InvalidInputError } from "./validation";
+
 const MAX_LENGTH = 60;
 
 /**
@@ -16,7 +18,9 @@ export function projectSlug(name: string): string {
     .replace(/-$/, "");
 
   if (!slug) {
-    throw new Error("O nome do projeto precisa ter ao menos uma letra de A a Z ou um número.");
+    throw new InvalidInputError(
+      "O nome do projeto precisa ter ao menos uma letra de A a Z ou um número.",
+    );
   }
   return slug;
 }

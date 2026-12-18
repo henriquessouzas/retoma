@@ -143,3 +143,83 @@ describe("Store: decisões", () => {
     });
   });
 });
+
+describe("Store: edição de notas", () => {
+  const later = new Date("2026-12-18T12:00:00Z");
+
+  async function withNote<T>(run: (store: Store) => T): Promise<T> {
+    return withStore((store) => {
+      store.createProject("Retoma", at);
+      store.saveNote("Retoma", { title: "Plano", content: "v1" }, write);
+      return run(store);
+    });
+  }
+
+  it("sobe a versão e registra quem editou, mantendo a criação", async () => {
+    const [result, read] = await withNote((store) => [
+      store.updateNote("n1", { title: "Plano", content: "v2" }, 1, { source: "claude-web", at: later }),
+      store.readNote("n1"),
+    ]);
+    expect(result).toEqual({ status: "updated", note: read });
+    expect(read).toMatchObject({
+      content: "v2",
+      version: 2,
+      source: "claude-code",
+      createdAt: at,
+      updatedBy: "claude-web",
+      updatedAt: later,
+    });
+  });
+
+  it("não salva quando a nota mudou depois da leitura", async () => {
+    await withNote((store) => {
+      store.updateNote("n1", { title: "Plano", content: "da outra IA" }, 1, { source: "claude-web", at: later });
+
+      const stale = store.updateNote("n1", { title: "Plano", content: "atrasada" }, 1, { source: "claude-code", at: later });
+
+      expect(stale).toEqual({ status: "conflict", current: store.readNote("n1") });
+      expect(store.readNote("n1")).toMatchObject({ content: "da outra IA", version: 2 });
+    });
+  });
+
+  it("avisa quando a nota não existe", async () => {
+    const result = await withNote((store) => store.updateNote("n9", { title: "x", content: "x" }, 1, { source: "claude-web", at }));
+    expect(result).toEqual({ status: "not_found" });
+  });
+
+  it("valida o texto novo e quem edita sem gravar nada", async () => {
+    await withNote((store) => {
+      expect(() => store.updateNote("n1", { title: "Plano", content: " " }, 1, { source: "claude-web", at })).toThrow('"conteúdo"');
+      expect(() => store.updateNote("n1", { title: "Plano", content: "v2" }, 1, { source: " ", at })).toThrow('"origem"');
+      expect(store.readNote("n1")).toMatchObject({ content: "v1", version: 1 });
+    });
+  });
+});
+
+describe("Store: histórico de notas", () => {
+  const day = (n: number) => new Date(`2026-12-${n}T12:00:00Z`);
+
+  it("guarda cada versão anterior, da mais recente para a mais antiga", async () => {
+    const revisions = await withStore((store) => {
+      store.createProject("Retoma", at);
+      store.saveNote("Retoma", { title: "Plano", content: "v1" }, write);
+      store.updateNote("n1", { title: "Plano", content: "v2" }, 1, { source: "claude-web", at: day(18) });
+      store.updateNote("n1", { title: "Plano final", content: "v3" }, 2, { source: "claude-code", at: day(19) });
+      return store.noteRevisions("n1");
+    });
+    expect(revisions).toEqual([
+      { version: 2, title: "Plano", content: "v2", updatedAt: day(18), updatedBy: "claude-web" },
+      { version: 1, title: "Plano", content: "v1", updatedAt: at, updatedBy: "claude-code" },
+    ]);
+  });
+
+  it("não guarda versão quando a edição é recusada", async () => {
+    const revisions = await withStore((store) => {
+      store.createProject("Retoma", at);
+      store.saveNote("Retoma", { title: "Plano", content: "v1" }, write);
+      store.updateNote("n1", { title: "Plano", content: "v2" }, 9, { source: "claude-web", at });
+      return store.noteRevisions("n1");
+    });
+    expect(revisions).toEqual([]);
+  });
+});

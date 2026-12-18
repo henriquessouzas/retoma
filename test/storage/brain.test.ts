@@ -38,3 +38,16 @@ describe("Brain: decisões por RPC", () => {
     expect(await brain.readDecision(first.id)).toMatchObject({ status: "superseded", supersededBy: replacement.id });
   });
 });
+
+describe("Brain: edição por RPC", () => {
+  it("edita na versão lida e guarda a anterior", async () => {
+    const brain = env.BRAIN.getByName(crypto.randomUUID());
+    await brain.createProject("Retoma");
+    const note = await brain.saveNote("Retoma", { title: "Plano", content: "v1" }, "claude-web");
+
+    const result = await brain.updateNote(note.id, { title: "Plano", content: "v2" }, note.version, "claude-code");
+
+    expect(result).toMatchObject({ status: "updated", note: { content: "v2", version: 2 } });
+    expect(await brain.noteRevisions(note.id)).toMatchObject([{ version: 1, content: "v1" }]);
+  });
+});

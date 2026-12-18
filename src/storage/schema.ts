@@ -44,6 +44,15 @@ export const MIGRATIONS: readonly string[] = [
      CHECK ((status = 'active') = (superseded_by IS NULL AND superseded_at IS NULL))
    );
    CREATE INDEX decisions_by_project ON decisions (project, status, created_at);`,
+  `CREATE TABLE note_revisions (
+     note_id TEXT NOT NULL REFERENCES notes (id),
+     version INTEGER NOT NULL,
+     title TEXT NOT NULL,
+     content TEXT NOT NULL,
+     updated_at TEXT NOT NULL,
+     updated_by TEXT NOT NULL,
+     PRIMARY KEY (note_id, version)
+   );`,
 ];
 
 export function migrate(sql: SqlStorage): void {

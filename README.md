@@ -46,8 +46,9 @@ Vão um arquivo por item, as decisões substituídas e as versões antigas das n
 | Ferramenta | O que faz |
 |---|---|
 | `list_projects`, `create_project` | Lista e cria projetos |
+| `set_project_location` | Guarda a pasta ou o repositório do projeto |
 | `save_context` | Guarda onde o trabalho parou |
-| `resume_project` | Mostra objetivo, próximo passo, pendências, decisões em vigor e notas recentes |
+| `resume_project` | Mostra onde o projeto fica, objetivo, próximo passo, pendências, decisões em vigor e notas recentes |
 | `record_decision`, `replace_decision` | Registra uma decisão ou troca por outra, sem apagar a antiga |
 | `save_note`, `update_note` | Guarda e edita notas, sem sobrescrever mudança de outra IA |
 | `search` | Busca por palavras, sem diferenciar acentos |

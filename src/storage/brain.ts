@@ -72,7 +72,10 @@ export class Brain extends DurableObject<Env> {
   }
 
   saveContext(project: string, input: ContextInput, source: string) {
-    return attempt(() => this.store.saveContext(project, input, newWrite(source)));
+    return attempt(() => ({
+      context: this.store.saveContext(project, input, newWrite(source)),
+      hasLocation: this.store.getProject(project).location !== null,
+    }));
   }
 
   readContext(id: string) {

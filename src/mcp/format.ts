@@ -16,6 +16,7 @@ const count = (shown: number, total: number) => (total > shown ? ` (${shown} mai
 export function formatSummary(summary: ProjectSummary): string {
   const { project, context, decisions, notes } = summary;
   const parts = [`# ${project.name}`];
+  if (project.location) parts.push(`Local: ${project.location}`);
 
   if (context) {
     parts.push(

@@ -18,7 +18,12 @@ export function toMarkdownFiles(archives: readonly ProjectArchive[]): ExportedFi
     });
 
     return [
-      file("projeto", { tipo: "projeto", nome: project.name, criado_em: project.createdAt }, `# ${project.name}`),
+      file("projeto", {
+        tipo: "projeto",
+        nome: project.name,
+        criado_em: project.createdAt,
+        ...(project.location !== null && { local: project.location }),
+      }, `# ${project.name}`),
 
       ...contexts.map((c) =>
         file(

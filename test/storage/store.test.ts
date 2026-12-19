@@ -31,9 +31,9 @@ describe("Store: projetos", () => {
       store.listProjects(),
     ]);
     expect(result).toEqual([
-      { project: { slug: "gestao-de-ferias", name: "Gestão de Férias", createdAt: at }, created: true },
-      { project: { slug: "gestao-de-ferias", name: "Gestão de Férias", createdAt: at }, created: false },
-      [{ slug: "gestao-de-ferias", name: "Gestão de Férias", createdAt: at }],
+      { project: { slug: "gestao-de-ferias", name: "Gestão de Férias", createdAt: at, location: null }, created: true },
+      { project: { slug: "gestao-de-ferias", name: "Gestão de Férias", createdAt: at, location: null }, created: false },
+      [{ slug: "gestao-de-ferias", name: "Gestão de Férias", createdAt: at, location: null }],
     ]);
   });
 });
@@ -221,5 +221,18 @@ describe("Store: histórico de notas", () => {
       return store.noteRevisions("n1");
     });
     expect(revisions).toEqual([]);
+  });
+});
+
+describe("Store: local do projeto", () => {
+  it("grava na criação, troca depois e lê de volta", async () => {
+    await withStore((store) => {
+      store.createProject("Loja", at, "C:\\loja");
+      expect(store.getProject("loja").location).toBe("C:\\loja");
+      store.setProjectLocation("Loja", "D:\\loja", "C:\\loja");
+      expect(store.getProject("Loja").location).toBe("D:\\loja");
+      expect(() => store.setProjectLocation("Loja", "E:\\loja", "C:\\loja")).toThrow("Nada foi salvo");
+      expect(store.getProject("Loja").location).toBe("D:\\loja");
+    });
   });
 });

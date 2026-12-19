@@ -39,3 +39,30 @@ describe("projetos por MCP", () => {
     });
   });
 });
+
+describe("local do projeto por MCP", () => {
+  it("lembra de gravar o local e depois o mostra ao retomar", async () => {
+    const client = await connect();
+    const context = { project: "Loja", goal: "Abrir", pending: [], next_step: "Cotar frete" };
+    await call(client, "create_project", { name: "Loja" });
+    expect((await call(client, "save_context", context)).text).toContain("use set_project_location");
+
+    await call(client, "set_project_location", { project: "Loja", location: "C:\\loja" });
+
+    expect((await call(client, "save_context", context)).text).not.toContain("set_project_location");
+    expect((await call(client, "resume_project", { project: "Loja" })).text).toContain("# Loja\n\nLocal: C:\\loja\n");
+    expect((await call(client, "list_projects")).text).toBe("- Loja (local: C:\\loja)");
+  });
+
+  it("não troca o local sem saber qual é o atual", async () => {
+    const client = await connect();
+    await call(client, "create_project", { name: "Loja", location: "C:\\loja" });
+    const move = { project: "Loja", location: "D:\\loja" };
+
+    expect(await call(client, "set_project_location", move)).toMatchObject({ isError: true });
+    expect(await call(client, "set_project_location", { ...move, replaces: "C:\\loja" })).toEqual({
+      text: "Local de Loja: D:\\loja",
+      isError: false,
+    });
+  });
+});

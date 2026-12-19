@@ -23,8 +23,12 @@ export class Brain extends DurableObject<Env> {
     void ctx.blockConcurrencyWhile(async () => migrate(ctx.storage.sql));
   }
 
-  createProject(name: string) {
-    return attempt(() => this.store.createProject(name, new Date()));
+  createProject(name: string, location?: string) {
+    return attempt(() => this.store.createProject(name, new Date(), location));
+  }
+
+  setProjectLocation(project: string, location: string, replaces?: string) {
+    return attempt(() => this.store.setProjectLocation(project, location, replaces));
   }
 
   listProjects() {
@@ -68,7 +72,10 @@ export class Brain extends DurableObject<Env> {
   }
 
   saveContext(project: string, input: ContextInput, source: string) {
-    return attempt(() => this.store.saveContext(project, input, newWrite(source)));
+    return attempt(() => ({
+      context: this.store.saveContext(project, input, newWrite(source)),
+      hasLocation: this.store.getProject(project).location !== null,
+    }));
   }
 
   readContext(id: string) {

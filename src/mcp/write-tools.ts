@@ -33,10 +33,13 @@ export function registerWriteTools(server: McpServer, brain: DurableObjectStub<B
     },
     ({ project, goal, pending, next_step, details }) =>
       runTool("save_context", async () => {
-        const saved = valueOf(
+        const { context, hasLocation } = valueOf(
           await brain.saveContext(project, { goal, pending, nextStep: next_step, details }, source()),
         );
-        return `Contexto salvo (id ${saved.id}).`;
+        const reminder = hasLocation
+          ? ""
+          : " Este projeto ainda não tem local guardado: se você sabe em que pasta ou repositório ele fica, use set_project_location.";
+        return `Contexto salvo (id ${context.id}).${reminder}`;
       }),
   );
 

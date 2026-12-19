@@ -17,6 +17,7 @@ Roda na própria máquina, sem conta na Cloudflare.
   exportação de tudo para Markdown
 - [x] `feature/corrigir-datas-e-plurais-e-ler-historico`: datas no horário de
   Brasília, plural na busca, lista de itens e versões antigas de notas por MCP
+- [x] `feature/guardar-local-do-projeto`: pasta ou repositório de cada projeto
 
 ## v0.2: online
 

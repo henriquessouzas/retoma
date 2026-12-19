@@ -21,6 +21,6 @@ export default {
     if (new URL(request.url).pathname !== "/mcp") return new Response("Not found", { status: 404 });
 
     const brain = env.BRAIN.getByName("principal");
-    return createMcpHandler(() => createServer(brain)).fetch(request);
+    return createMcpHandler((context) => createServer(brain, context.requestInfo)).fetch(request);
   },
 } satisfies ExportedHandler<Env>;

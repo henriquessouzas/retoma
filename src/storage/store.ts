@@ -34,6 +34,27 @@ export type NoteRevision = {
   readonly updatedBy: string;
 };
 
+export type NoteHeading = Pick<StoredNote, "id" | "title" | "updatedAt">;
+
+/** O necessário para retomar um projeto. As listas trazem os mais recentes; os totais dizem se há mais. */
+export type ProjectSummary = {
+  readonly project: Project;
+  readonly context: Context | null;
+  readonly decisions: readonly Decision[];
+  readonly decisionCount: number;
+  readonly notes: readonly NoteHeading[];
+  readonly noteCount: number;
+};
+
+export type Item =
+  | { readonly kind: "context"; readonly item: Context }
+  | { readonly kind: "decision"; readonly item: Decision }
+  | { readonly kind: "note"; readonly item: StoredNote };
+
+// Limites da retomada, que vai inteira para a conversa da IA.
+const SUMMARY_DECISIONS = 15;
+const SUMMARY_NOTES = 5;
+
 /** Quem grava e quando. O identificador do item novo vem junto. */
 export type Write = { readonly id: string; readonly source: string; readonly at: Date };
 
@@ -247,6 +268,48 @@ export class Store {
         updatedAt: new Date(row.updated_at),
         updatedBy: row.updated_by,
       }));
+  }
+
+  summarizeProject(projectName: string): ProjectSummary {
+    const slug = this.requireProject(projectName);
+    const count = (query: string) => this.sql.exec<{ n: number }>(query, slug).one().n;
+    // rowid desempata gravações feitas no mesmo milissegundo
+    const context = this.sql
+      .exec<ContextRow>("SELECT * FROM contexts WHERE project = ? ORDER BY created_at DESC, rowid DESC LIMIT 1", slug)
+      .toArray()[0];
+    return {
+      project: toProject(this.sql.exec<ProjectRow>("SELECT * FROM projects WHERE slug = ?", slug).one()),
+      context: context ? toContext(context) : null,
+      decisions: this.sql
+        .exec<DecisionRow>(
+          "SELECT * FROM decisions WHERE project = ? AND status = 'active' ORDER BY created_at DESC, rowid DESC LIMIT ?",
+          slug,
+          SUMMARY_DECISIONS,
+        )
+        .toArray()
+        .map(toDecision),
+      decisionCount: count("SELECT count(*) AS n FROM decisions WHERE project = ? AND status = 'active'"),
+      notes: this.sql
+        .exec<NoteRow>(
+          "SELECT * FROM notes WHERE project = ? ORDER BY updated_at DESC, rowid DESC LIMIT ?",
+          slug,
+          SUMMARY_NOTES,
+        )
+        .toArray()
+        .map(toNote)
+        .map(({ id, title, updatedAt }) => ({ id, title, updatedAt })),
+      noteCount: count("SELECT count(*) AS n FROM notes WHERE project = ?"),
+    };
+  }
+
+  /** Os identificadores são únicos entre os tipos, então quem lê não precisa saber qual é. */
+  readItem(id: string): Item | null {
+    const context = this.readContext(id);
+    if (context) return { kind: "context", item: context };
+    const decision = this.readDecision(id);
+    if (decision) return { kind: "decision", item: decision };
+    const note = this.readNote(id);
+    return note ? { kind: "note", item: note } : null;
   }
 
   private findProject(slug: string): Project | null {

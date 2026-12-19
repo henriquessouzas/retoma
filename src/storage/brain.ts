@@ -31,6 +31,14 @@ export class Brain extends DurableObject<Env> {
     return this.store.listProjects();
   }
 
+  summarizeProject(project: string) {
+    return attempt(() => this.store.summarizeProject(project));
+  }
+
+  readItem(id: string) {
+    return this.store.readItem(id);
+  }
+
   saveNote(project: string, input: NoteInput, source: string) {
     return attempt(() => this.store.saveNote(project, input, newWrite(source)));
   }

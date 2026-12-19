@@ -2,10 +2,17 @@ import { DurableObject } from "cloudflare:workers";
 import type { ContextInput } from "../domain/context";
 import type { DecisionInput } from "../domain/decision";
 import type { NoteInput } from "../domain/note";
+import { InvalidInputError } from "../domain/validation";
 import { migrate } from "./schema";
 import { Store } from "./store";
 
-/** Guarda projetos e itens em SQLite. Um objeto só, para que toda gravação passe pelo mesmo lugar. */
+export type Outcome<T> = { readonly ok: true; readonly value: T } | { readonly ok: false; readonly reason: string };
+
+/**
+ * Guarda projetos e itens em SQLite. Um objeto só, para que toda gravação passe pelo mesmo lugar.
+ * As gravações devolvem a recusa em vez de lançá-la: um erro que sai do objeto
+ * vai para o log com a mensagem inteira, que pode citar o que foi guardado.
+ */
 export class Brain extends DurableObject<Env> {
   private readonly store: Store;
 
@@ -17,7 +24,7 @@ export class Brain extends DurableObject<Env> {
   }
 
   createProject(name: string) {
-    return this.store.createProject(name, new Date());
+    return attempt(() => this.store.createProject(name, new Date()));
   }
 
   listProjects() {
@@ -25,7 +32,7 @@ export class Brain extends DurableObject<Env> {
   }
 
   saveNote(project: string, input: NoteInput, source: string) {
-    return this.store.saveNote(project, input, newWrite(source));
+    return attempt(() => this.store.saveNote(project, input, newWrite(source)));
   }
 
   readNote(id: string) {
@@ -33,7 +40,7 @@ export class Brain extends DurableObject<Env> {
   }
 
   updateNote(id: string, input: NoteInput, expectedVersion: number, source: string) {
-    return this.store.updateNote(id, input, expectedVersion, { source, at: new Date() });
+    return attempt(() => this.store.updateNote(id, input, expectedVersion, { source, at: new Date() }));
   }
 
   noteRevisions(id: string) {
@@ -41,7 +48,7 @@ export class Brain extends DurableObject<Env> {
   }
 
   saveContext(project: string, input: ContextInput, source: string) {
-    return this.store.saveContext(project, input, newWrite(source));
+    return attempt(() => this.store.saveContext(project, input, newWrite(source)));
   }
 
   readContext(id: string) {
@@ -49,11 +56,11 @@ export class Brain extends DurableObject<Env> {
   }
 
   recordDecision(project: string, input: DecisionInput, source: string) {
-    return this.store.recordDecision(project, input, newWrite(source));
+    return attempt(() => this.store.recordDecision(project, input, newWrite(source)));
   }
 
   supersedeDecision(currentId: string, input: DecisionInput, source: string) {
-    return this.store.supersedeDecision(currentId, input, newWrite(source));
+    return attempt(() => this.store.supersedeDecision(currentId, input, newWrite(source)));
   }
 
   readDecision(id: string) {
@@ -62,3 +69,12 @@ export class Brain extends DurableObject<Env> {
 }
 
 const newWrite = (source: string) => ({ id: crypto.randomUUID(), source, at: new Date() });
+
+function attempt<T>(run: () => T): Outcome<T> {
+  try {
+    return { ok: true, value: run() };
+  } catch (error) {
+    if (error instanceof InvalidInputError) return { ok: false, reason: error.message };
+    throw error;
+  }
+}

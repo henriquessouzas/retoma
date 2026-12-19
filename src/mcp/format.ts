@@ -1,8 +1,7 @@
+import { localDateTime as when } from "../domain/local-time";
 import type { Item, ProjectSummary, SearchHit } from "../storage/store";
 
 const REASON_PREVIEW = 160;
-
-const when = (date: Date) => `${date.toISOString().slice(0, 16).replace("T", " ")} UTC`;
 
 function preview(text: string): string {
   const line = text.replace(/\s+/g, " ");

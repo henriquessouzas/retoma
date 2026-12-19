@@ -1,3 +1,4 @@
+import { localDay } from "../domain/local-time";
 import { slugify } from "../domain/project-slug";
 import type { ProjectArchive } from "../storage/store";
 
@@ -88,7 +89,7 @@ export function toMarkdownFiles(archives: readonly ProjectArchive[]): ExportedFi
 
 /** O pedaço do id impede que dois itens com o mesmo título e dia disputem o arquivo. */
 const fileName = (createdAt: Date, title: string, id: string) =>
-  [createdAt.toISOString().slice(0, 10), slugify(title), id.slice(0, 8)].filter(Boolean).join("-");
+  [localDay(createdAt), slugify(title), id.slice(0, 8)].filter(Boolean).join("-");
 
 type Fields = Record<string, string | number | Date>;
 

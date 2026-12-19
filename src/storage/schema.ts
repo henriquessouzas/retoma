@@ -81,6 +81,7 @@ export const MIGRATIONS: readonly string[] = [
      FROM contexts
      UNION ALL SELECT id, project, 'decision', title, reason FROM decisions
      UNION ALL SELECT id, project, 'note', title, content FROM notes;`,
+  `ALTER TABLE projects ADD COLUMN location TEXT;`,
 ];
 
 export function migrate(sql: SqlStorage): void {

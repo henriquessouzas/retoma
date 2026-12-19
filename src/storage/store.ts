@@ -8,7 +8,7 @@ import {
   supersedeDecision,
 } from "../domain/decision";
 import { type Note, type NoteInput, createNote } from "../domain/note";
-import { type Project, createProject } from "../domain/project";
+import { type Project, changeLocation, createProject } from "../domain/project";
 import { projectSlug } from "../domain/project-slug";
 import { InvalidInputError, requiredText } from "../domain/validation";
 import { ftsQuery } from "./fts-query";
@@ -89,7 +89,7 @@ export type Write = { readonly id: string; readonly source: string; readonly at:
 
 type HitRow = { kind: Item["kind"]; id: string; project: string; title: string; excerpt: string; superseded: number };
 type HeadingRow = { kind: Item["kind"]; id: string; title: string; created_at: string; superseded: number };
-type ProjectRow = { slug: string; name: string; created_at: string };
+type ProjectRow = { slug: string; name: string; created_at: string; location: string | null };
 type DecisionRow = {
   id: string;
   project: string;
@@ -135,17 +135,24 @@ export class Store {
   ) {}
 
   /** Cria o projeto, ou devolve o existente com o mesmo identificador. */
-  createProject(name: string, at: Date): { project: Project; created: boolean } {
-    const project = createProject(name, at);
+  createProject(name: string, at: Date, location?: string): { project: Project; created: boolean } {
+    const project = createProject(name, at, location);
     const existing = this.findProject(project.slug);
     if (existing) return { project: existing, created: false };
     this.sql.exec(
-      "INSERT INTO projects (slug, name, created_at) VALUES (?, ?, ?)",
+      "INSERT INTO projects (slug, name, created_at, location) VALUES (?, ?, ?, ?)",
       project.slug,
       project.name,
       at.toISOString(),
+      project.location,
     );
     return { project, created: true };
+  }
+
+  setProjectLocation(projectName: string, location: string, replaces: string | undefined): Project {
+    const project = changeLocation(this.getProject(projectName), location, replaces);
+    this.sql.exec("UPDATE projects SET location = ? WHERE slug = ?", project.location, project.slug);
+    return project;
   }
 
   listProjects(): Project[] {
@@ -302,14 +309,15 @@ export class Store {
   }
 
   summarizeProject(projectName: string): ProjectSummary {
-    const slug = this.requireProject(projectName);
+    const project = this.getProject(projectName);
+    const { slug } = project;
     const count = (query: string) => this.sql.exec<{ n: number }>(query, slug).one().n;
     // rowid desempata gravações feitas no mesmo milissegundo
     const context = this.sql
       .exec<ContextRow>("SELECT * FROM contexts WHERE project = ? ORDER BY created_at DESC, rowid DESC LIMIT 1", slug)
       .toArray()[0];
     return {
-      project: toProject(this.sql.exec<ProjectRow>("SELECT * FROM projects WHERE slug = ?", slug).one()),
+      project,
       context: context ? toContext(context) : null,
       decisions: this.sql
         .exec<DecisionRow>(
@@ -416,9 +424,9 @@ export class Store {
   }
 
   /** Aceita o nome ou o identificador. Projeto desconhecido é erro, para um nome errado não criar outro projeto. */
-  private requireProject(name: string): string {
-    const slug = projectSlug(name);
-    if (this.findProject(slug)) return slug;
+  getProject(name: string): Project {
+    const project = this.findProject(projectSlug(name));
+    if (project) return project;
     const known = this.listProjects().map((p) => p.name);
     throw new InvalidInputError(
       known.length
@@ -426,12 +434,17 @@ export class Store {
         : `O projeto "${name}" não existe, e ainda não há nenhum projeto. Crie um antes de gravar.`,
     );
   }
+
+  private requireProject(name: string): string {
+    return this.getProject(name).slug;
+  }
 }
 
 const toProject = (row: ProjectRow): Project => ({
   slug: row.slug,
   name: row.name,
   createdAt: new Date(row.created_at),
+  location: row.location,
 });
 
 const toNote = (row: NoteRow): StoredNote => ({

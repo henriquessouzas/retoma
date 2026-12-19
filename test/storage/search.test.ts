@@ -80,7 +80,8 @@ describe("search", () => {
       sql.exec(
         `DROP TRIGGER contexts_fts_insert; DROP TRIGGER decisions_fts_insert;
          DROP TRIGGER notes_fts_insert; DROP TRIGGER notes_fts_update;
-         DROP TABLE items_fts; DELETE FROM schema_migrations WHERE version = 5;`,
+         DROP TABLE items_fts; ALTER TABLE projects DROP COLUMN location;
+         DELETE FROM schema_migrations WHERE version >= 5;`,
       );
       migrate(sql);
       expect(before).toHaveLength(4);

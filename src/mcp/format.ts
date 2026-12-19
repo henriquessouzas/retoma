@@ -1,4 +1,4 @@
-import type { Item, ProjectSummary } from "../storage/store";
+import type { Item, ProjectSummary, SearchHit } from "../storage/store";
 
 const REASON_PREVIEW = 160;
 
@@ -45,6 +45,18 @@ export function formatSummary(summary: ProjectSummary): string {
     );
   }
   return parts.join("\n\n");
+}
+
+const KIND = { context: "Contexto", decision: "Decisão", note: "Nota" } as const;
+
+export function formatHits(hits: readonly SearchHit[]): string {
+  if (!hits.length) return "Nada encontrado. A busca é por palavras: tente um sinônimo ou só uma parte da palavra.";
+  return hits
+    .map((hit) => {
+      const kind = hit.superseded ? "Decisão substituída, não vale mais" : KIND[hit.kind];
+      return `- ${kind}: ${preview(hit.title)} (projeto ${hit.project}, id ${hit.id})\n  ${preview(hit.excerpt)}`;
+    })
+    .join("\n");
 }
 
 export function formatItem(found: Item): string {

@@ -78,3 +78,16 @@ describe("read", () => {
     expect(await call(await connect(), "read", { id: "x" })).toEqual({ text: "Nenhum item com o id x.", isError: true });
   });
 });
+
+describe("search", () => {
+  it("encontra por MCP e indica o que abrir", async () => {
+    const client = await connect();
+    await call(client, "create_project", { name: "Retoma" });
+    const saved = await call(client, "record_decision", { project: "Retoma", title: "Usar SQLite", reason: "Permite busca" });
+
+    expect((await call(client, "search", { query: "sqlite" })).text).toBe(
+      `- Decisão: Usar SQLite (projeto Retoma, id ${idIn(saved.text)})\n  Permite busca`,
+    );
+    expect((await call(client, "search", { query: "postgres" })).text).toContain("Nada encontrado");
+  });
+});

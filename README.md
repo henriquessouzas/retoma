@@ -26,6 +26,18 @@ Depois é só pedir na conversa:
 - "Cria o projeto Loja no Retoma e salva o contexto."
 - "Retoma o projeto Loja."
 - "Registra a decisão de usar SQLite, porque precisamos de busca."
+- "Procura no Retoma o que eu decidi sobre pagamento."
+
+## Exportar
+
+Com o servidor aberto, grava tudo em Markdown em uma pasta nova, que você pode
+abrir no Obsidian:
+
+```sh
+npm run export ../copia-do-retoma
+```
+
+Vão um arquivo por item, as decisões substituídas e as versões antigas das notas.
 
 ## Ferramentas
 
@@ -36,13 +48,15 @@ Depois é só pedir na conversa:
 | `resume_project` | Mostra objetivo, próximo passo, pendências, decisões em vigor e notas recentes |
 | `record_decision`, `replace_decision` | Registra uma decisão ou troca por outra, sem apagar a antiga |
 | `save_note`, `update_note` | Guarda e edita notas, sem sobrescrever mudança de outra IA |
+| `search` | Busca por palavras, sem diferenciar acentos |
 | `read` | Lê um item inteiro |
 
 ## Limites
 
 - O Retoma só conhece o que uma IA gravou. Ele não lê as conversas.
+- A busca é por palavras, não por significado: "pagamento" não acha "cobrança".
 - Os dados ficam em `.wrangler/state`, na pasta do projeto. Apagar essa pasta
-  apaga tudo, e ainda não há exportação.
+  apaga tudo, então exporte antes. Ainda não há como importar uma exportação.
 - Ainda não há login, então o servidor só atende a própria máquina.
 
 ## Inspiração

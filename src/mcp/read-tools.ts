@@ -1,7 +1,7 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import type { Brain } from "../storage/brain";
-import { formatItem, formatSummary } from "./format";
+import { formatHits, formatItem, formatSummary } from "./format";
 import { ToolRefusal, runTool, valueOf } from "./tool-runner";
 
 const READ = { readOnlyHint: true, openWorldHint: false };
@@ -17,6 +17,22 @@ export function registerReadTools(server: McpServer, brain: DurableObjectStub<Br
     },
     ({ project }) =>
       runTool("resume_project", async () => formatSummary(valueOf(await brain.summarizeProject(project)))),
+  );
+
+  server.registerTool(
+    "search",
+    {
+      description:
+        "Busca por palavras em contextos, decisões e notas, sem diferenciar acentos nem maiúsculas. Basta uma das palavras aparecer. Use read para ver o item inteiro.",
+      inputSchema: z.object({
+        query: z.string().describe("Palavras que devem estar no texto, sem frases longas"),
+        project: z.string().optional().describe("Limita a um projeto. Sem ele, procura em todos"),
+        limit: z.number().int().min(1).max(20).default(10),
+      }),
+      annotations: READ,
+    },
+    ({ query, project, limit }) =>
+      runTool("search", async () => formatHits(valueOf(await brain.search(query, project, limit)))),
   );
 
   server.registerTool(

@@ -13,8 +13,8 @@ Roda na própria máquina, sem conta na Cloudflare.
 - [x] `feature/versoes`: editar nota exigindo a versão lida, com histórico
 - [x] `feature/gravar-e-retomar-por-mcp`: servidor MCP, ferramentas de gravar,
   `resume_project` e `read`
-- [ ] `feature/busca`: busca por palavras, sem diferenciar acentos
-- [ ] `feature/exportacao`: exportar tudo para Markdown
+- [ ] `feature/buscar-e-exportar`: busca por palavras, sem diferenciar acentos, e
+  exportação de tudo para Markdown
 - [ ] Ler por MCP as versões antigas de uma nota e a lista completa de itens
 
 ## v0.2: online

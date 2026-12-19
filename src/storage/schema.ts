@@ -53,6 +53,34 @@ export const MIGRATIONS: readonly string[] = [
      updated_by TEXT NOT NULL,
      PRIMARY KEY (note_id, version)
    );`,
+  // Índice da busca. Os gatilhos rodam na mesma transação da gravação, então ele nunca fica atrasado.
+  `CREATE VIRTUAL TABLE items_fts USING fts5(
+     id UNINDEXED, project UNINDEXED, kind UNINDEXED, title, body,
+     tokenize = 'unicode61 remove_diacritics 2'
+   );
+   CREATE TRIGGER contexts_fts_insert AFTER INSERT ON contexts BEGIN
+     INSERT INTO items_fts (id, project, kind, title, body) VALUES (
+       NEW.id, NEW.project, 'context', NEW.goal,
+       concat_ws(char(10), NEW.next_step, (SELECT group_concat(value, char(10)) FROM json_each(NEW.pending)), NEW.details)
+     );
+   END;
+   CREATE TRIGGER decisions_fts_insert AFTER INSERT ON decisions BEGIN
+     INSERT INTO items_fts (id, project, kind, title, body)
+     VALUES (NEW.id, NEW.project, 'decision', NEW.title, NEW.reason);
+   END;
+   CREATE TRIGGER notes_fts_insert AFTER INSERT ON notes BEGIN
+     INSERT INTO items_fts (id, project, kind, title, body)
+     VALUES (NEW.id, NEW.project, 'note', NEW.title, NEW.content);
+   END;
+   CREATE TRIGGER notes_fts_update AFTER UPDATE OF title, content ON notes BEGIN
+     UPDATE items_fts SET title = NEW.title, body = NEW.content WHERE id = NEW.id;
+   END;
+   INSERT INTO items_fts (id, project, kind, title, body)
+     SELECT id, project, 'context', goal,
+       concat_ws(char(10), next_step, (SELECT group_concat(value, char(10)) FROM json_each(pending)), details)
+     FROM contexts
+     UNION ALL SELECT id, project, 'decision', title, reason FROM decisions
+     UNION ALL SELECT id, project, 'note', title, content FROM notes;`,
 ];
 
 export function migrate(sql: SqlStorage): void {

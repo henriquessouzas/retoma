@@ -11,6 +11,7 @@ import { type Note, type NoteInput, createNote } from "../domain/note";
 import { type Project, createProject } from "../domain/project";
 import { projectSlug } from "../domain/project-slug";
 import { InvalidInputError, requiredText } from "../domain/validation";
+import { ftsQuery } from "./fts-query";
 
 const requiredSource = (source: string) => requiredText(source, "origem", 60);
 
@@ -51,6 +52,16 @@ export type Item =
   | { readonly kind: "decision"; readonly item: Decision }
   | { readonly kind: "note"; readonly item: StoredNote };
 
+export type SearchHit = {
+  readonly kind: Item["kind"];
+  readonly id: string;
+  readonly project: string;
+  readonly title: string;
+  readonly excerpt: string;
+  /** Só para decisões já trocadas, para ninguém tomar a antiga como atual. */
+  readonly superseded: boolean;
+};
+
 // Limites da retomada, que vai inteira para a conversa da IA.
 const SUMMARY_DECISIONS = 15;
 const SUMMARY_NOTES = 5;
@@ -58,6 +69,7 @@ const SUMMARY_NOTES = 5;
 /** Quem grava e quando. O identificador do item novo vem junto. */
 export type Write = { readonly id: string; readonly source: string; readonly at: Date };
 
+type HitRow = { kind: Item["kind"]; id: string; project: string; title: string; excerpt: string; superseded: number };
 type ProjectRow = { slug: string; name: string; created_at: string };
 type DecisionRow = {
   id: string;
@@ -300,6 +312,30 @@ export class Store {
         .map(({ id, title, updatedAt }) => ({ id, title, updatedAt })),
       noteCount: count("SELECT count(*) AS n FROM notes WHERE project = ?"),
     };
+  }
+
+  /** Busca por palavras, dos mais relevantes para os menos. Sem `projectName`, procura em todos os projetos. */
+  search(query: string, projectName: string | undefined, limit: number): SearchHit[] {
+    const match = ftsQuery(query);
+    if (!match) throw new InvalidInputError("Informe ao menos uma palavra de duas letras ou mais para buscar.");
+    const project = projectName === undefined ? null : this.requireProject(projectName);
+    return this.sql
+      .exec<HitRow>(
+        `SELECT f.kind, f.id, p.name AS project, f.title,
+           snippet(items_fts, 4, '', '', '…', 24) AS excerpt,
+           coalesce(d.status = 'superseded', 0) AS superseded
+         FROM items_fts f
+         JOIN projects p ON p.slug = f.project
+         LEFT JOIN decisions d ON d.id = f.id
+         WHERE items_fts MATCH ?1 AND (?2 IS NULL OR f.project = ?2)
+         ORDER BY superseded, bm25(items_fts, 0, 0, 0, 2.0, 1.0), f.rowid DESC
+         LIMIT ?3`,
+        match,
+        project,
+        limit,
+      )
+      .toArray()
+      .map((row) => ({ ...row, superseded: row.superseded === 1 }));
   }
 
   /** Os identificadores são únicos entre os tipos, então quem lê não precisa saber qual é. */

@@ -70,6 +70,16 @@ export type SearchHit = {
   readonly superseded: boolean;
 };
 
+export type ItemHeading = {
+  readonly kind: Item["kind"];
+  readonly id: string;
+  readonly title: string;
+  readonly createdAt: Date;
+  readonly superseded: boolean;
+};
+
+export type ItemPage = { readonly items: readonly ItemHeading[]; readonly total: number };
+
 // Limites da retomada, que vai inteira para a conversa da IA.
 const SUMMARY_DECISIONS = 15;
 const SUMMARY_NOTES = 5;
@@ -78,6 +88,7 @@ const SUMMARY_NOTES = 5;
 export type Write = { readonly id: string; readonly source: string; readonly at: Date };
 
 type HitRow = { kind: Item["kind"]; id: string; project: string; title: string; excerpt: string; superseded: number };
+type HeadingRow = { kind: Item["kind"]; id: string; title: string; created_at: string; superseded: number };
 type ProjectRow = { slug: string; name: string; created_at: string };
 type DecisionRow = {
   id: string;
@@ -344,6 +355,30 @@ export class Store {
       )
       .toArray()
       .map((row) => ({ ...row, superseded: row.superseded === 1 }));
+  }
+
+  /** Títulos de tudo o que o projeto tem, do mais novo ao mais antigo, em páginas. */
+  listItems(projectName: string, kind: Item["kind"] | undefined, offset: number, limit: number): ItemPage {
+    const slug = this.requireProject(projectName);
+    const items = `(
+      SELECT 'context' AS kind, id, goal AS title, created_at, 0 AS superseded FROM contexts WHERE project = ?1
+      UNION ALL SELECT 'decision', id, title, created_at, status = 'superseded' FROM decisions WHERE project = ?1
+      UNION ALL SELECT 'note', id, title, created_at, 0 FROM notes WHERE project = ?1
+    ) WHERE (?2 IS NULL OR kind = ?2)`;
+    const only = kind ?? null;
+    return {
+      items: this.sql
+        .exec<HeadingRow>(`SELECT * FROM ${items} ORDER BY created_at DESC, id LIMIT ?3 OFFSET ?4`, slug, only, limit, offset)
+        .toArray()
+        .map((row) => ({
+          kind: row.kind,
+          id: row.id,
+          title: row.title,
+          createdAt: new Date(row.created_at),
+          superseded: row.superseded === 1,
+        })),
+      total: this.sql.exec<{ n: number }>(`SELECT count(*) AS n FROM ${items}`, slug, only).one().n,
+    };
   }
 
   /** Os identificadores são únicos entre os tipos, então quem lê não precisa saber qual é. */

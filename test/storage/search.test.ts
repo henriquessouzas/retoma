@@ -32,6 +32,10 @@ describe("search", () => {
     ["frete", "contexto"],
     ["por que pix?", "pix"],
     ["fornec", "fornecedores"],
+    ["catálogos", "contexto"],
+    ["pagamentos", "pix"],
+    ["cartões", "viagem"],
+    ["fornecedor", "fornecedores"],
   ])("%j encontra %j primeiro", async (query, id) => {
     expect(await withItems((store) => store.search(query, undefined, 10)[0]?.id)).toBe(id);
   });

@@ -1,4 +1,4 @@
-# Retoma
+# Retoma Second Brain
 
 Um second brain de continuidade, acessível por MCP: pare um trabalho em uma IA
 e retome em outra, sabendo onde parou, o que já foi decidido e o que falta.
@@ -11,6 +11,8 @@ e retome em outra, sabendo onde parou, o que já foi decidido e o que falta.
 Precisa do Node 24. Não precisa de conta na Cloudflare.
 
 ```sh
+git clone -b develop https://github.com/henriquessouzas/retoma-second-brain
+cd retoma-second-brain
 npm ci
 npm run dev
 ```
@@ -49,7 +51,8 @@ Vão um arquivo por item, as decisões substituídas e as versões antigas das n
 | `record_decision`, `replace_decision` | Registra uma decisão ou troca por outra, sem apagar a antiga |
 | `save_note`, `update_note` | Guarda e edita notas, sem sobrescrever mudança de outra IA |
 | `search` | Busca por palavras, sem diferenciar acentos |
-| `read` | Lê um item inteiro |
+| `list_items` | Lista tudo o que um projeto tem |
+| `read` | Lê um item inteiro, ou uma versão antiga de uma nota |
 
 ## Limites
 

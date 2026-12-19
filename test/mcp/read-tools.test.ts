@@ -91,3 +91,53 @@ describe("search", () => {
     expect((await call(client, "search", { query: "postgres" })).text).toContain("Nada encontrado");
   });
 });
+
+describe("list_items", () => {
+  it("lista tudo, por tipo e em páginas", async () => {
+    const client = await connect();
+    await call(client, "create_project", { name: "Retoma" });
+    expect((await call(client, "list_items", { project: "Retoma" })).text).toBe("Nenhum item guardado.");
+
+    await call(client, "save_context", context);
+    const old = await call(client, "record_decision", { project: "Retoma", title: "Arquivos", reason: "Simples" });
+    await call(client, "replace_decision", { decision_id: idIn(old.text), title: "SQLite", reason: "Busca" });
+    for (let n = 1; n <= 50; n++) await call(client, "save_note", { project: "Retoma", title: `Nota ${n}`, content: "x" });
+
+    const decisions = (await call(client, "list_items", { project: "Retoma", kind: "decision" })).text;
+    expect(decisions).toContain("Itens 1 a 2 de 2");
+    expect(decisions).toContain("Decisão substituída, não vale mais: Arquivos");
+
+    const first = (await call(client, "list_items", { project: "Retoma" })).text;
+    const second = (await call(client, "list_items", { project: "Retoma", offset: 50 })).text;
+    expect(first).toContain("Itens 1 a 50 de 53");
+    expect(first).toContain("offset 50");
+    expect(second).toContain("Itens 51 a 53 de 53");
+    const ids = `${first}${second}`.match(/id [0-9a-f-]{36}/g) ?? [];
+    expect(new Set(ids).size).toBe(53);
+  });
+});
+
+describe("read com versão", () => {
+  it("lê o texto antigo de uma nota, avisando que não é o atual", async () => {
+    const client = await connect();
+    await call(client, "create_project", { name: "Retoma" });
+    const id = idIn((await call(client, "save_note", { project: "Retoma", title: "Plano", content: "antigo" })).text);
+    await call(client, "update_note", { note_id: id, version: 1, title: "Plano", content: "novo" });
+
+    const old = (await call(client, "read", { id, version: 1 })).text;
+    expect(old).toContain("Versão antiga 1");
+    expect(old).toContain("antigo");
+    expect((await call(client, "read", { id, version: 2 })).text).toContain("novo");
+    expect(await call(client, "read", { id, version: 9 })).toEqual({
+      text: "A nota não tem a versão 9. A atual é a 2.",
+      isError: true,
+    });
+  });
+
+  it("recusa versão em item que não é nota", async () => {
+    const client = await connect();
+    await call(client, "create_project", { name: "Retoma" });
+    const saved = await call(client, "save_context", context);
+    expect((await call(client, "read", { id: idIn(saved.text), version: 1 })).text).toContain("Só notas têm versões");
+  });
+});

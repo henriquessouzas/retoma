@@ -15,7 +15,8 @@ Roda na própria máquina, sem conta na Cloudflare.
   `resume_project` e `read`
 - [x] `feature/buscar-e-exportar`: busca por palavras, sem diferenciar acentos, e
   exportação de tudo para Markdown
-- [ ] Ler por MCP as versões antigas de uma nota e a lista completa de itens
+- [x] `feature/corrigir-datas-e-plurais-e-ler-historico`: datas no horário de
+  Brasília, plural na busca, lista de itens e versões antigas de notas por MCP
 
 ## v0.2: online
 

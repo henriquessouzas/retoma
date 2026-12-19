@@ -4,7 +4,7 @@ import type { DecisionInput } from "../domain/decision";
 import type { NoteInput } from "../domain/note";
 import { InvalidInputError } from "../domain/validation";
 import { migrate } from "./schema";
-import { Store } from "./store";
+import { type Item, Store } from "./store";
 
 export type Outcome<T> = { readonly ok: true; readonly value: T } | { readonly ok: false; readonly reason: string };
 
@@ -37,6 +37,10 @@ export class Brain extends DurableObject<Env> {
 
   search(query: string, project: string | undefined, limit: number) {
     return attempt(() => this.store.search(query, project, limit));
+  }
+
+  listItems(project: string, kind: Item["kind"] | undefined, offset: number, limit: number) {
+    return attempt(() => this.store.listItems(project, kind, offset, limit));
   }
 
   archive() {

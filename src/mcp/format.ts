@@ -1,5 +1,5 @@
 import { localDateTime as when } from "../domain/local-time";
-import type { Item, ProjectSummary, SearchHit } from "../storage/store";
+import type { Item, ItemPage, NoteRevision, ProjectSummary, SearchHit } from "../storage/store";
 
 const REASON_PREVIEW = 160;
 
@@ -48,13 +48,29 @@ export function formatSummary(summary: ProjectSummary): string {
 
 const KIND = { context: "Contexto", decision: "Decisão", note: "Nota" } as const;
 
+const kindLabel = (item: { kind: Item["kind"]; superseded: boolean }) =>
+  item.superseded ? "Decisão substituída, não vale mais" : KIND[item.kind];
+
+export function formatPage({ items, total }: ItemPage, offset: number): string {
+  if (!items.length) return total ? `Não há mais itens: são ${total} no total.` : "Nenhum item guardado.";
+  const end = offset + items.length;
+  const lines = items.map((i) => `- ${kindLabel(i)}: ${preview(i.title)} (${when(i.createdAt)}, id ${i.id})`);
+  const more = end < total ? `\n\nHá mais: chame de novo com offset ${end}.` : "";
+  return `Itens ${offset + 1} a ${end} de ${total}, do mais novo ao mais antigo:\n${lines.join("\n")}${more}`;
+}
+
+export function formatRevision(id: string, revision: NoteRevision): string {
+  return [
+    `# Nota: ${revision.title}`,
+    `Versão antiga ${revision.version}, gravada em ${when(revision.updatedAt)} por ${revision.updatedBy}. Não é o texto atual: use read só com o id ${id}.`,
+    revision.content,
+  ].join("\n\n");
+}
+
 export function formatHits(hits: readonly SearchHit[]): string {
   if (!hits.length) return "Nada encontrado. A busca é por palavras: tente um sinônimo ou só uma parte da palavra.";
   return hits
-    .map((hit) => {
-      const kind = hit.superseded ? "Decisão substituída, não vale mais" : KIND[hit.kind];
-      return `- ${kind}: ${preview(hit.title)} (projeto ${hit.project}, id ${hit.id})\n  ${preview(hit.excerpt)}`;
-    })
+    .map((hit) => `- ${kindLabel(hit)}: ${preview(hit.title)} (projeto ${hit.project}, id ${hit.id})\n  ${preview(hit.excerpt)}`)
     .join("\n");
 }
 

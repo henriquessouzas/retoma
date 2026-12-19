@@ -51,7 +51,8 @@ Vão um arquivo por item, as decisões substituídas e as versões antigas das n
 | `record_decision`, `replace_decision` | Registra uma decisão ou troca por outra, sem apagar a antiga |
 | `save_note`, `update_note` | Guarda e edita notas, sem sobrescrever mudança de outra IA |
 | `search` | Busca por palavras, sem diferenciar acentos |
-| `read` | Lê um item inteiro |
+| `list_items` | Lista tudo o que um projeto tem |
+| `read` | Lê um item inteiro, ou uma versão antiga de uma nota |
 
 ## Limites
 

@@ -52,6 +52,14 @@ export type Item =
   | { readonly kind: "decision"; readonly item: Decision }
   | { readonly kind: "note"; readonly item: StoredNote };
 
+/** Um projeto inteiro, do item mais antigo ao mais novo. */
+export type ProjectArchive = {
+  readonly project: Project;
+  readonly contexts: readonly Context[];
+  readonly decisions: readonly Decision[];
+  readonly notes: readonly { readonly note: StoredNote; readonly revisions: readonly NoteRevision[] }[];
+};
+
 export type SearchHit = {
   readonly kind: Item["kind"];
   readonly id: string;
@@ -346,6 +354,25 @@ export class Store {
     if (decision) return { kind: "decision", item: decision };
     const note = this.readNote(id);
     return note ? { kind: "note", item: note } : null;
+  }
+
+  /** Tudo o que está guardado, inclusive decisões substituídas e versões antigas de notas. */
+  archive(): ProjectArchive[] {
+    return this.listProjects().map((project) => ({
+      project,
+      contexts: this.sql
+        .exec<ContextRow>("SELECT * FROM contexts WHERE project = ? ORDER BY created_at, rowid", project.slug)
+        .toArray()
+        .map(toContext),
+      decisions: this.sql
+        .exec<DecisionRow>("SELECT * FROM decisions WHERE project = ? ORDER BY created_at, rowid", project.slug)
+        .toArray()
+        .map(toDecision),
+      notes: this.sql
+        .exec<NoteRow>("SELECT * FROM notes WHERE project = ? ORDER BY created_at, rowid", project.slug)
+        .toArray()
+        .map((row) => ({ note: toNote(row), revisions: this.noteRevisions(row.id) })),
+    }));
   }
 
   private findProject(slug: string): Project | null {

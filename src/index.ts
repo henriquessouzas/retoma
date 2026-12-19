@@ -5,6 +5,7 @@ import {
   localhostAllowedOrigins,
   originValidationResponse,
 } from "@modelcontextprotocol/server";
+import { toMarkdownFiles } from "./export/markdown";
 import { createServer } from "./mcp/server";
 
 export { Brain } from "./storage/brain";
@@ -18,9 +19,15 @@ export default {
       originValidationResponse(request, localhostAllowedOrigins());
     if (rejected) return rejected;
 
-    if (new URL(request.url).pathname !== "/mcp") return new Response("Not found", { status: 404 });
-
     const brain = env.BRAIN.getByName("principal");
+    const { pathname } = new URL(request.url);
+
+    if (pathname === "/export" && request.method === "GET") {
+      const files = toMarkdownFiles(await brain.archive());
+      return Response.json({ files }, { headers: { "cache-control": "no-store" } });
+    }
+    if (pathname !== "/mcp") return new Response("Not found", { status: 404 });
+
     return createMcpHandler((context) => createServer(brain, context.requestInfo)).fetch(request);
   },
 } satisfies ExportedHandler<Env>;

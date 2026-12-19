@@ -39,6 +39,10 @@ export class Brain extends DurableObject<Env> {
     return attempt(() => this.store.search(query, project, limit));
   }
 
+  archive() {
+    return this.store.archive();
+  }
+
   readItem(id: string) {
     return this.store.readItem(id);
   }

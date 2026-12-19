@@ -11,10 +11,11 @@ Roda na própria máquina, sem conta na Cloudflare.
 - [x] `feature/dominio`: projeto, contexto, decisão e nota
 - [x] `feature/armazenamento`: SQLite em um Durable Object
 - [x] `feature/versoes`: editar nota exigindo a versão lida, com histórico
-- [ ] `feature/servidor-mcp`: servidor e ferramentas de gravar
-- [ ] `feature/retomada`: `resume_project` e `read`
+- [x] `feature/gravar-e-retomar-por-mcp`: servidor MCP, ferramentas de gravar,
+  `resume_project` e `read`
 - [ ] `feature/busca`: busca por palavras, sem diferenciar acentos
 - [ ] `feature/exportacao`: exportar tudo para Markdown
+- [ ] Ler por MCP as versões antigas de uma nota e a lista completa de itens
 
 ## v0.2: online
 

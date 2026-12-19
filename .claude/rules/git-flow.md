@@ -25,8 +25,9 @@ de um pedido próprio.
 ## Commits
 
 - Um commit, uma mudança. Se o título precisa de "e" para ser verdadeiro, divida.
-- Poucos por branch, em geral de 2 a 4. Se a etapa pede mais, ela está grande:
-  proponha dividi-la em duas branches.
+- A branch leva quantos commits pequenos a etapa pedir. Prefira poucas branches:
+  junte etapas que só fazem sentido juntas e divida só quando uma parte puder
+  ser aprovada e usada sem a outra.
 - Código e seus testes vão no mesmo commit, e cada commit passa nos testes.
 - Escolha os arquivos pelo nome e releia `git diff --staged`; evite `git add .`.
 

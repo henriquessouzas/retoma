@@ -12,6 +12,7 @@ O fluxo de branches e commits está em [rules/git-flow.md](rules/git-flow.md).
 ```sh
 npm ci             # instala as versões do package-lock.json
 npm run check      # tipos e testes; rode antes de cada commit
+npm run dev        # servidor local em http://localhost:8787/mcp
 npx vitest run test/domain/project-slug.test.ts   # um arquivo só
 ```
 
